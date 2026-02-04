@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IRIY - Carte des Clients OpenStreetMap</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            width: 297mm;
+            height: 420mm;
+            position: relative;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 40px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 8px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .header p {
+            font-size: 16px;
+            opacity: 0.95;
+        }
+        
+        #map {
+            width: 100%;
+            height: calc(100% - 180px);
+            border: none;
+        }
+        
+        .footer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #f8f9fa;
+            padding: 15px 40px;
+            border-top: 2px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .footer-left {
+            color: #666;
+            font-size: 12px;
+        }
+        
+        .footer-right {
+            color: #999;
+            font-size: 11px;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 100px;
+            right: 30px;
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+        
+        .legend h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .legend-text {
+            font-size: 13px;
+            color: #333;
+        }
+        
+        /* Style personnalisé pour les marqueurs */
+        .custom-marker {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+        
+        .leaflet-popup-content {
+            margin: 15px;
+            font-family: Arial, sans-serif;
+            min-width: 200px;
+        }
+        
+        .popup-title {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        
+        .popup-info {
+            color: #333;
+            font-size: 13px;
+            margin: 5px 0;
+        }
+        
+        @media print {
+            body {
+                width: 297mm;
+                height: 420mm;
+            }
+            
+            .legend, .leaflet-control-zoom {
+                display: block !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ IRIY - Carte des Clients en France</h1>
+        <p>24 clients | 22 localisations uniques | 20 départements | 9 régions</p>
+    </div>
+    
+    <div id="map"></div>
+    
+    <div class="legend">
+        <h4>Légende</h4>
+        <div class="legend-item">
+            <div class="legend-color"></div>
+            <span class="legend-text">Client IRIY</span>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <div class="footer-left">
+            <strong>IRIY</strong> - Cartographie des clients | Données basées sur les codes postaux
+        </div>
+        <div class="footer-right">
+            Fond de carte : © OpenStreetMap contributors | Février 2026
+        </div>
+    </div>
+
+    <script>
+        // Données des clients
+        const localisations = {
+            '13114': { lat: 43.3522, lng: 5.4789, ville: 'Puyloubier', dept: '13', region: 'PACA' },
+            '83136': { lat: 43.2965, lng: 6.6374, ville: 'Garéoult', dept: '83', region: 'PACA' },
+            '04845': { lat: 44.0925, lng: 6.2356, ville: 'Digne-les-Bains', dept: '04', region: 'PACA' },
+            '59554': { lat: 50.5483, lng: 3.2578, ville: 'Tilloy-lez-Cambrai', dept: '59', region: 'Hauts-de-France' },
+            '75000': { lat: 48.8566, lng: 2.3522, ville: 'Paris', dept: '75', region: 'Île-de-France' },
+            '38250': { lat: 45.3611, lng: 5.5911, ville: 'Villard-de-Lans', dept: '38', region: 'Auvergne-Rhône-Alpes' },
+            '77500': { lat: 48.5247, lng: 2.6606, ville: 'Chelles', dept: '77', region: 'Île-de-France' },
+            '75011': { lat: 48.8556, lng: 2.3806, ville: 'Paris 11e', dept: '75', region: 'Île-de-France' },
+            '64240': { lat: 43.4631, lng: -1.5264, ville: 'Hasparren', dept: '64', region: 'Nouvelle-Aquitaine' },
+            '17220': { lat: 46.0456, lng: -1.1506, ville: 'La Jarrie', dept: '17', region: 'Nouvelle-Aquitaine' },
+            '28000': { lat: 48.4469, lng: 1.4892, ville: 'Chartres', dept: '28', region: 'Centre-Val de Loire' },
+            '27930': { lat: 49.0922, lng: 1.1811, ville: 'Guichainville', dept: '27', region: 'Normandie' },
+            '91000': { lat: 48.6333, lng: 2.4333, ville: 'Évry-Courcouronnes', dept: '91', region: 'Île-de-France' },
+            '14160': { lat: 49.2406, lng: -0.3942, ville: 'Dives-sur-Mer', dept: '14', region: 'Normandie' },
+            '77170': { lat: 48.6203, lng: 2.6719, ville: 'Brie-Comte-Robert', dept: '77', region: 'Île-de-France' },
+            '06500': { lat: 43.7739, lng: 7.4978, ville: 'Menton', dept: '06', region: 'PACA' },
+            '34150': { lat: 43.6631, lng: 3.8378, ville: 'Gignac', dept: '34', region: 'Occitanie' },
+            '33700': { lat: 44.7833, lng: -0.4833, ville: 'Mérignac', dept: '33', region: 'Nouvelle-Aquitaine' },
+            '22400': { lat: 48.4667, lng: -2.9333, ville: 'Lamballe', dept: '22', region: 'Bretagne' },
+            '74200': { lat: 46.3667, lng: 6.4833, ville: 'Thonon-les-Bains', dept: '74', region: 'Auvergne-Rhône-Alpes' },
+            '01700': { lat: 45.9431, lng: 5.3269, ville: 'Miribel', dept: '01', region: 'Auvergne-Rhône-Alpes' },
+            '35580': { lat: 48.1514, lng: -1.9547, ville: 'Guichen', dept: '35', region: 'Bretagne' }
+        };
+
+        // Initialisation de la carte
+        const map = L.map('map', {
+            zoomControl: true,
+            attributionControl: true
+        }).setView([46.603354, 1.888334], 6);
+
+        // Ajout de la couche OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap France | © OpenStreetMap contributors',
+            maxZoom: 20,
+            minZoom: 5
+        }).addTo(map);
+
+        // Icône personnalisée
+        const customIcon = L.divIcon({
+            className: 'custom-marker',
+            html: '<span style="color: white;">📍</span>',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15],
+            popupAnchor: [0, -15]
+        });
+
+        // Ajout des marqueurs
+        const markers = [];
+        Object.entries(localisations).forEach(([cp, loc]) => {
+            const popupContent = `
+                <div class="popup-title">${loc.ville}</div>
+                <div class="popup-info"><strong>📮 Code Postal:</strong> ${cp}</div>
+                <div class="popup-info"><strong>🗺️ Département:</strong> ${loc.dept}</div>
+                <div class="popup-info"><strong>🌍 Région:</strong> ${loc.region}</div>
+            `;
+            
+            const marker = L.marker([loc.lat, loc.lng], { icon: customIcon })
+                .bindPopup(popupContent, { maxWidth: 300 })
+                .bindTooltip(`${cp} - ${loc.ville}`, { permanent: false, direction: 'top' })
+                .addTo(map);
+            
+            markers.push(marker);
+        });
+
+        // Ajuster la vue pour afficher tous les marqueurs
+        if (markers.length > 0) {
+            const group = L.featureGroup(markers);
+            map.fitBounds(group.getBounds().pad(0.1));
+        }
+
+        // Attendre que la carte soit complètement chargée avant l'impression
+        setTimeout(() => {
+            map.invalidateSize();
+        }, 500);
+    </script>
+</body>
+</html>
